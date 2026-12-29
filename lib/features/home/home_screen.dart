@@ -2,6 +2,7 @@ import 'package:adhan/adhan.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/services/widget_sync_service.dart';
 import '../../core/theme/noor_colors.dart';
 import '../../core/theme/noor_theme.dart';
 import '../../core/widgets/glass.dart';
@@ -45,6 +46,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       city: state.activeCity,
       settings: state.settings,
       now: now,
+    );
+
+    final dateLine = prayerService.formatDateLine(
+      now,
+      state.settings.hijriAdjustment,
+    );
+    final hijriShort = dateLine.split(',').first.trim();
+    WidgetSyncService.sync(
+      city: state.activeCity.name,
+      hijriDate: hijriShort,
+      nextPrayerName: schedule.nextPrayer.label,
+      nextPrayerTime: prayerService.formatTimeShort(schedule.nextPrayerTime),
+      nextPrayerDateTime: schedule.nextPrayerTime,
     );
 
     final condition = state.effectiveCondition;
