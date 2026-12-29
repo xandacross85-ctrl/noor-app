@@ -14,6 +14,7 @@ import '../tools/quick_action_sheet.dart';
 import '../tools/tasbih_sheet.dart';
 import '../tools/tools_sheet.dart';
 import 'noor_providers.dart';
+import 'widgets/home_extras.dart';
 import 'widgets/mini_cards.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -291,6 +292,35 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           ),
                         ],
                       ),
+                      const SizedBox(height: 12),
+                      PrayerStreakCard(
+                        prayedToday: prayedCount,
+                        reducedBlur: reducedBlur,
+                      ),
+                      if (RamadanCard.isRamadanNow(
+                        state.settings.hijriAdjustment,
+                      )) ...[
+                        const SizedBox(height: 12),
+                        RamadanCard(
+                          sehriTime: prayerService
+                              .formatTimeShort(schedule.times[DailyPrayer.fajr]!),
+                          iftarTime: prayerService.formatTimeShort(
+                            schedule.times[DailyPrayer.maghrib]!,
+                          ),
+                          reducedBlur: reducedBlur,
+                        ),
+                      ],
+                      if (JummahCard.isFridayNow()) ...[
+                        const SizedBox(height: 12),
+                        JummahCard(
+                          reducedBlur: reducedBlur,
+                          onTap: () => _pageController.animateToPage(
+                            1,
+                            duration: const Duration(milliseconds: 300),
+                            curve: Curves.easeOutCubic,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),

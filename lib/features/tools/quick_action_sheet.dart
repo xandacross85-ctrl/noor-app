@@ -53,6 +53,27 @@ class QuickActionSheet extends ConsumerWidget {
           ),
           ListTile(
             contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.mosque_rounded, color: NoorColors.mint),
+            title: const Text('Nearby Masjid'),
+            subtitle: const Text('Search "mosque near me" in Google Maps'),
+            onTap: () {
+              HapticFeedback.lightImpact();
+              Clipboard.setData(
+                const ClipboardData(
+                  text: 'https://www.google.com/maps/search/?api=1&query=mosque+near+me',
+                ),
+              );
+              Navigator.pop(context);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Google Maps mosque link copied — tap to open'),
+                  duration: Duration(seconds: 2),
+                ),
+              );
+            },
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.history_rounded, color: NoorColors.orange),
             title: const Text('Log Qaza Namaz'),
             subtitle: const Text('Mark Fajr as Qaza completed'),
