@@ -1,3 +1,4 @@
+import 'package:adhan/adhan.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/noor_colors.dart';
@@ -35,17 +36,126 @@ class ToolsSheet extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 14),
+            Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Image.asset(
+                    'assets/images/mihrab_logo.png',
+                    width: 32,
+                    height: 32,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  'Mihrab Settings',
+                  style: NoorTheme.outfit(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+
+            // Theme / Weather Backdrop Selector
             Text(
-              'Noor Tools & Cities',
-              style: NoorTheme.outfit(fontSize: 22, fontWeight: FontWeight.w500),
+              'Theme / Backdrop',
+              style: NoorTheme.outfit(
+                fontSize: 13,
+                color: NoorColors.creamMuted,
+              ),
             ),
             const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                ChoiceChip(
+                  label: const Text('Auto'),
+                  selected: state.weatherOverride == null,
+                  selectedColor: NoorColors.mint,
+                  labelStyle: TextStyle(
+                    color: state.weatherOverride == null
+                        ? NoorColors.mintDarkText
+                        : Colors.white,
+                  ),
+                  onSelected: (_) => notifier.setWeatherOverride(null),
+                ),
+                ...WeatherCondition.values.map(
+                  (c) => ChoiceChip(
+                    label: Text(NoorColors.labelFor(c)),
+                    selected: state.weatherOverride == c,
+                    selectedColor: NoorColors.mint,
+                    labelStyle: TextStyle(
+                      color: state.weatherOverride == c
+                          ? NoorColors.mintDarkText
+                          : Colors.white,
+                    ),
+                    onSelected: (_) => notifier.setWeatherOverride(c),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+
+            // Calculation Method
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.explore_rounded, color: NoorColors.mint),
+              title: const Text('Calculation Method'),
+              trailing: DropdownButton<CalculationMethod>(
+                value: state.settings.method,
+                dropdownColor: const Color(0xFF282E36),
+                items: const [
+                  DropdownMenuItem(
+                    value: CalculationMethod.karachi,
+                    child: Text('Karachi'),
+                  ),
+                  DropdownMenuItem(
+                    value: CalculationMethod.muslim_world_league,
+                    child: Text('MWL'),
+                  ),
+                ],
+                onChanged: (m) {
+                  if (m != null) notifier.setMethod(m);
+                },
+              ),
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.schedule_rounded, color: NoorColors.gold),
+              title: const Text('Asr Madhab'),
+              trailing: DropdownButton<Madhab>(
+                value: state.settings.madhab,
+                dropdownColor: const Color(0xFF282E36),
+                items: const [
+                  DropdownMenuItem(
+                    value: Madhab.hanafi,
+                    child: Text('Hanafi'),
+                  ),
+                  DropdownMenuItem(
+                    value: Madhab.shafi,
+                    child: Text('Shafi\'i'),
+                  ),
+                ],
+                onChanged: (m) {
+                  if (m != null) notifier.setMadhab(m);
+                },
+              ),
+            ),
+
             // Hijri date adjustment (-2 to +2 days)
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.calendar_month_rounded, color: NoorColors.mint),
+              leading: const Icon(
+                Icons.calendar_month_rounded,
+                color: NoorColors.mint,
+              ),
               title: const Text('Hijri Calendar Adjustment'),
-              subtitle: Text('${state.settings.hijriAdjustment >= 0 ? '+' : ''}${state.settings.hijriAdjustment} days'),
+              subtitle: Text(
+                '${state.settings.hijriAdjustment >= 0 ? '+' : ''}${state.settings.hijriAdjustment} days',
+              ),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -54,7 +164,8 @@ class ToolsSheet extends ConsumerWidget {
                     onPressed: state.settings.hijriAdjustment > -2
                         ? () => notifier.updateSettings(
                               state.settings.copyWith(
-                                hijriAdjustment: state.settings.hijriAdjustment - 1,
+                                hijriAdjustment:
+                                    state.settings.hijriAdjustment - 1,
                               ),
                             )
                         : null,
@@ -64,7 +175,8 @@ class ToolsSheet extends ConsumerWidget {
                     onPressed: state.settings.hijriAdjustment < 2
                         ? () => notifier.updateSettings(
                               state.settings.copyWith(
-                                hijriAdjustment: state.settings.hijriAdjustment + 1,
+                                hijriAdjustment:
+                                    state.settings.hijriAdjustment + 1,
                               ),
                             )
                         : null,
@@ -72,6 +184,7 @@ class ToolsSheet extends ConsumerWidget {
                 ],
               ),
             ),
+
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.calculate_rounded, color: NoorColors.gold),
@@ -87,24 +200,16 @@ class ToolsSheet extends ConsumerWidget {
                 );
               },
             ),
-            const ListTile(
+
+            SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              leading: Icon(Icons.nights_stay_rounded, color: NoorColors.cream),
-              title: Text('Ramadan Sehri / Iftar Mode'),
-              subtitle: Text('Uses Fajr (Sehri) & Maghrib (Iftar) offline times'),
+              title: const Text('Reduced Blur (Battery Saver)'),
+              value: state.settings.reducedBlur,
+              onChanged: (v) => notifier.updateSettings(
+                state.settings.copyWith(reducedBlur: v),
+              ),
             ),
-            const ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(Icons.mosque_rounded, color: NoorColors.mint),
-              title: Text('Nearby Mosques (OpenStreetMap)'),
-              subtitle: Text('No ads, no tracking — powered by OSM Overpass API'),
-            ),
-            const ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(Icons.auto_awesome_rounded, color: NoorColors.gold),
-              title: Text('99 Names & Daily Ayah / Hadith'),
-              subtitle: Text('Verified references ready for asset integration'),
-            ),
+
             const Divider(color: Color(0x22FFFFFF), height: 24),
             Text(
               'Saved Cities',

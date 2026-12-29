@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -105,7 +106,17 @@ class QuranService {
           .toList();
       return list;
     }
-    return const [];
+
+    // Offline-first fallback: bundled 114-Surah metadata
+    try {
+      final assetRaw = await rootBundle.loadString('assets/quran_chapters.json');
+      final decoded = jsonDecode(assetRaw) as Map<String, dynamic>;
+      return (decoded['chapters'] as List<dynamic>)
+          .map((e) => SurahInfo.fromJson(e as Map<String, dynamic>))
+          .toList();
+    } catch (_) {
+      return const [];
+    }
   }
 
   Future<List<QuranVerse>> fetchVerses(

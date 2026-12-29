@@ -305,7 +305,9 @@ class NamazProgressCard extends StatelessWidget {
             children: List.generate(5, (i) {
               final filled = i < doneCount;
               return Expanded(
-                child: Container(
+                child: AnimatedContainer(
+                  duration: Duration(milliseconds: 280 + i * 60),
+                  curve: Curves.easeOutCubic,
                   height: 10,
                   margin: EdgeInsets.only(right: i == 4 ? 0 : 4),
                   decoration: BoxDecoration(
@@ -382,7 +384,9 @@ class TasbihMiniCard extends StatelessWidget {
                 color: const Color(0x33FFFFFF),
               ),
               alignment: Alignment.centerLeft,
-              child: FractionallySizedBox(
+              child: AnimatedFractionallySizedBox(
+                duration: const Duration(milliseconds: 350),
+                curve: Curves.easeOutCubic,
                 widthFactor: ratio,
                 child: Container(
                   height: 12,

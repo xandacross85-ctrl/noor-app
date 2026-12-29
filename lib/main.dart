@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/theme/noor_theme.dart';
-import 'features/home/home_screen.dart';
+import 'features/splash/splash_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -22,10 +22,10 @@ class NoorApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Noor',
+      title: 'Mihrab',
       debugShowCheckedModeBanner: false,
       theme: NoorTheme.dark(),
-      home: const HomeScreen(),
+      home: const SplashScreen(),
     );
   }
 }

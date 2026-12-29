@@ -10,6 +10,7 @@ import '../duas/duas_screen.dart';
 import '../prayer/prayer_models.dart';
 import '../qibla/qibla_sheet.dart';
 import '../quran/quran_screen.dart';
+import '../tools/quick_action_sheet.dart';
 import '../tools/tasbih_sheet.dart';
 import '../tools/tools_sheet.dart';
 import 'noor_providers.dart';
@@ -117,15 +118,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               children: [
                                 GlassPill(
                                   reducedBlur: reducedBlur,
-                                  onTap: () => _showWeatherPicker(
-                                    context,
-                                    notifier,
-                                    state.weatherOverride,
-                                  ),
+                                  onTap: () {
+                                    if (state.weather == null) {
+                                      HapticFeedback.lightImpact();
+                                      notifier.refreshWeather();
+                                    } else {
+                                      _showWeatherPicker(
+                                        context,
+                                        notifier,
+                                        state.weatherOverride,
+                                      );
+                                    }
+                                  },
                                   child: Text(
-                                    state.weather?.pillLabel ??
-                                        '${NoorColors.labelFor(condition)} —°',
-                                    style: NoorTheme.outfit(fontSize: 15),
+                                    state.weather?.pillLabel ?? 'Weather ↻',
+                                    style: NoorTheme.outfit(fontSize: 14),
                                   ),
                                 ),
                                 GlassPill(
@@ -296,26 +303,47 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ],
             ),
 
-            // Fixed floating bottom bar
+            // Subtle translucent top scrim so scrolled cards fade smoothly beneath the status bar
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              height: MediaQuery.of(context).padding.top + 18,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        NoorColors.gradientFor(condition).first.withValues(alpha: 0.92),
+                        NoorColors.gradientFor(condition).first.withValues(alpha: 0.0),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+            // Compact floating bottom bar (~46dp height)
             Positioned(
               left: 24,
               right: 24,
-              bottom: 18 + MediaQuery.of(context).padding.bottom,
+              bottom: 14 + MediaQuery.of(context).padding.bottom,
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   GlassCircleButton(
                     icon: Icons.menu_rounded,
-                    semanticLabel: 'Menu',
+                    semanticLabel: 'Settings',
+                    size: 46,
                     reducedBlur: reducedBlur,
                     onTap: () => _showMenuSheet(context, ref),
                   ),
                   GlassSurface(
+                    height: 46,
                     borderRadius: BorderRadius.circular(999),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 22,
-                      vertical: 14,
-                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
                     reducedBlur: reducedBlur,
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -328,10 +356,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             curve: Curves.easeOutCubic,
                           ),
                           child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 220),
-                            width: active ? 20 : 9,
-                            height: 9,
-                            margin: EdgeInsets.only(right: i == 2 ? 0 : 12),
+                            duration: const Duration(milliseconds: 240),
+                            curve: Curves.easeOutCubic,
+                            width: active ? 22 : 8,
+                            height: 8,
+                            margin: EdgeInsets.only(right: i == 2 ? 0 : 10),
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(999),
                               color: active
@@ -345,9 +374,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
                   GlassCircleButton(
                     icon: Icons.add_rounded,
-                    semanticLabel: 'Add city',
+                    semanticLabel: 'Quick Actions',
+                    size: 46,
                     reducedBlur: reducedBlur,
-                    onTap: () => _showAddCityDialog(context, ref),
+                    onTap: () => showModalBottomSheet(
+                      context: context,
+                      backgroundColor: Colors.transparent,
+                      builder: (_) => QuickActionSheet(
+                        onAddCity: () => _showAddCityDialog(context, ref),
+                      ),
+                    ),
                   ),
                 ],
               ),

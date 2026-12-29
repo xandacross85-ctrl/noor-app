@@ -1,8 +1,9 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:noor/features/weather/weather_service.dart';
 import 'package:noor/core/theme/noor_colors.dart';
-import 'package:noor/main.dart';
+import 'package:noor/features/home/home_screen.dart';
+import 'package:noor/features/weather/weather_service.dart';
 
 void main() {
   test('WeatherService classifies haze when AQI > 100 and not raining', () {
@@ -25,8 +26,12 @@ void main() {
     expect(condition, WeatherCondition.rain);
   });
 
-  testWidgets('NoorApp renders home prayer card', (tester) async {
-    await tester.pumpWidget(const ProviderScope(child: NoorApp()));
+  testWidgets('Mihrab HomeScreen renders prayer card', (tester) async {
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: MaterialApp(home: HomeScreen()),
+      ),
+    );
     await tester.pump();
     expect(find.text('Reminder settings'), findsOneWidget);
   });
