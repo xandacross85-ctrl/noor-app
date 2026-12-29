@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'package:flutter/services.dart' show rootBundle;
-import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class SurahInfo {
@@ -25,14 +24,6 @@ class SurahInfo {
         versesCount: (json['verses_count'] as num?)?.toInt() ?? 0,
         revelationPlace: json['revelation_place'] as String? ?? '',
       );
-
-  Map<String, dynamic> toJson() => {
-        'id': id,
-        'name_simple': nameSimple,
-        'name_arabic': nameArabic,
-        'verses_count': versesCount,
-        'revelation_place': revelationPlace,
-      };
 }
 
 class QuranVerse {
@@ -45,96 +36,76 @@ class QuranVerse {
   final String verseKey;
   final String textUthmani;
   final String translation;
-
-  factory QuranVerse.fromJson(Map<String, dynamic> json) {
-    final translations = json['translations'] as List<dynamic>?;
-    final rawTrans = (translations != null && translations.isNotEmpty)
-        ? ((translations.first as Map<String, dynamic>)['text'] as String? ?? '')
-        : '';
-    // Strip inline HTML footnote tags returned by Quran.com API
-    final cleanTrans = rawTrans.replaceAll(RegExp(r'<[^>]*>'), '');
-    return QuranVerse(
-      verseKey: json['verse_key'] as String? ?? '',
-      textUthmani: json['text_uthmani'] as String? ?? '',
-      translation: cleanTrans,
-    );
-  }
 }
 
 enum QuranLanguage {
-  english('English', 131), // Dr. Mustafa Khattab, The Clear Quran
-  urdu('Urdu', 97), // Maulana Fateh Muhammad Jalandhari
-  hindi('Hindi', 122); // Maulana Azizul Haque al-Umari
+  english('English', 'en'),
+  urdu('Urdu', 'ur'),
+  hindi('Hindi', 'hi');
 
-  const QuranLanguage(this.label, this.translationId);
+  const QuranLanguage(this.label, this.code);
   final String label;
-  final int translationId;
+  final String code;
 }
 
-/// Fetches verified Quran text & translations from Quran.com API v4.
-/// No Quran text or translations are hardcoded in source.
+/// 100% offline-first Quran service backed by bundled verified assets:
+/// - Arabic Uthmani: quran-uthmani (AlQuran.cloud)
+/// - English: en.sahih
+/// - Urdu: ur.jalandhry
+/// - Hindi: hi.hindi
 class QuranService {
-  QuranService({http.Client? client}) : _client = client ?? http.Client();
+  QuranService();
 
-  final http.Client _client;
-  static const _chaptersCacheKey = 'quran_chapters_cache';
   static const _bookmarksKey = 'quran_bookmarks';
   static const _lastReadKey = 'quran_last_read_surah';
 
+  static Map<String, List<String>>? _arCache;
+  static final Map<String, Map<String, List<String>>> _transCache = {};
+
+  Future<Map<String, List<String>>> _loadEdition(String code) async {
+    if (code == 'ar' && _arCache != null) return _arCache!;
+    if (_transCache.containsKey(code)) return _transCache[code]!;
+
+    final raw = await rootBundle.loadString('assets/quran/$code.json');
+    final decoded = jsonDecode(raw) as Map<String, dynamic>;
+    final parsed = <String, List<String>>{
+      for (final entry in decoded.entries)
+        entry.key: (entry.value as List<dynamic>).cast<String>(),
+    };
+
+    if (code == 'ar') {
+      _arCache = parsed;
+    } else {
+      _transCache[code] = parsed;
+    }
+    return parsed;
+  }
+
   Future<List<SurahInfo>> fetchChapters() async {
-    final prefs = await SharedPreferences.getInstance();
-    try {
-      final uri = Uri.parse('https://api.quran.com/api/v4/chapters?language=en');
-      final res = await _client.get(uri).timeout(const Duration(seconds: 10));
-      if (res.statusCode == 200) {
-        final decoded = jsonDecode(res.body) as Map<String, dynamic>;
-        final list = (decoded['chapters'] as List<dynamic>)
-            .map((e) => SurahInfo.fromJson(e as Map<String, dynamic>))
-            .toList();
-        await prefs.setString(
-          _chaptersCacheKey,
-          jsonEncode(list.map((c) => c.toJson()).toList()),
-        );
-        return list;
-      }
-    } catch (_) {}
-
-    final cached = prefs.getString(_chaptersCacheKey);
-    if (cached != null) {
-      final list = (jsonDecode(cached) as List<dynamic>)
-          .map((e) => SurahInfo.fromJson(e as Map<String, dynamic>))
-          .toList();
-      return list;
-    }
-
-    // Offline-first fallback: bundled 114-Surah metadata
-    try {
-      final assetRaw = await rootBundle.loadString('assets/quran_chapters.json');
-      final decoded = jsonDecode(assetRaw) as Map<String, dynamic>;
-      return (decoded['chapters'] as List<dynamic>)
-          .map((e) => SurahInfo.fromJson(e as Map<String, dynamic>))
-          .toList();
-    } catch (_) {
-      return const [];
-    }
+    final assetRaw = await rootBundle.loadString('assets/quran_chapters.json');
+    final decoded = jsonDecode(assetRaw) as Map<String, dynamic>;
+    return (decoded['chapters'] as List<dynamic>)
+        .map((e) => SurahInfo.fromJson(e as Map<String, dynamic>))
+        .toList();
   }
 
   Future<List<QuranVerse>> fetchVerses(
     int chapterId,
     QuranLanguage language,
   ) async {
-    final uri = Uri.parse(
-      'https://api.quran.com/api/v4/verses/by_chapter/$chapterId'
-      '?language=en&words=false&fields=text_uthmani'
-      '&translations=${language.translationId}&per_page=50',
-    );
-    final res = await _client.get(uri).timeout(const Duration(seconds: 12));
-    if (res.statusCode != 200) return const [];
-    final decoded = jsonDecode(res.body) as Map<String, dynamic>;
-    final list = decoded['verses'] as List<dynamic>? ?? const [];
-    return list
-        .map((e) => QuranVerse.fromJson(e as Map<String, dynamic>))
-        .toList();
+    final key = chapterId.toString();
+    final arMap = await _loadEdition('ar');
+    final trMap = await _loadEdition(language.code);
+    final arList = arMap[key] ?? const [];
+    final trList = trMap[key] ?? const [];
+
+    return List.generate(arList.length, (i) {
+      return QuranVerse(
+        verseKey: '$chapterId:${i + 1}',
+        textUthmani: arList[i],
+        translation: i < trList.length ? trList[i] : '',
+      );
+    });
   }
 
   Future<Set<int>> loadBookmarks() async {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../core/theme/noor_colors.dart';
 import '../../core/theme/noor_theme.dart';
 import '../../core/widgets/glass.dart';
@@ -58,14 +59,17 @@ class _QuranScreenState extends State<QuranScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xF0171C24),
+      backgroundColor: const Color(0xF5151A22),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
       ),
       builder: (_) => _SurahReaderSheet(
         surah: surah,
-        language: _language,
+        initialLanguage: _language,
         service: _service,
+        onLanguageChanged: (lang) {
+          if (mounted) setState(() => _language = lang);
+        },
       ),
     );
   }
@@ -75,8 +79,7 @@ class _QuranScreenState extends State<QuranScreen> {
     final filtered = _chapters.where((s) {
       if (_query.isEmpty) return true;
       final q = _query.toLowerCase();
-      return s.nameSimple.toLowerCase().contains(q) ||
-          s.id.toString() == q;
+      return s.nameSimple.toLowerCase().contains(q) || s.id.toString() == q;
     }).toList();
 
     return SafeArea(
@@ -98,7 +101,7 @@ class _QuranScreenState extends State<QuranScreen> {
                   ),
                 ),
                 Text(
-                  'Source: Quran.com API v4 • English, Urdu & Hindi',
+                  'Offline • All 114 Surahs • EN, UR & HI',
                   style: NoorTheme.outfit(
                     fontSize: 13,
                     color: NoorColors.creamMuted,
@@ -153,6 +156,10 @@ class _QuranScreenState extends State<QuranScreen> {
               reducedBlur: widget.reducedBlur,
               radius: 24,
               padding: const EdgeInsets.all(14),
+              onTap: () {
+                final match = _chapters.where((c) => c.id == _lastRead);
+                if (match.isNotEmpty) _openSurah(match.first);
+              },
               child: Row(
                 children: [
                   const Icon(Icons.bookmark_rounded, color: NoorColors.gold),
@@ -164,10 +171,10 @@ class _QuranScreenState extends State<QuranScreen> {
                     ),
                   ),
                   Text(
-                    'Tap to continue',
+                    'Continue',
                     style: NoorTheme.outfit(
                       fontSize: 12,
-                      color: NoorColors.creamMuted,
+                      color: NoorColors.mint,
                     ),
                   ),
                 ],
@@ -180,14 +187,6 @@ class _QuranScreenState extends State<QuranScreen> {
               padding: EdgeInsets.all(32),
               child: Center(
                 child: CircularProgressIndicator(color: NoorColors.mint),
-              ),
-            )
-          else if (filtered.isEmpty)
-            GlassCard(
-              reducedBlur: widget.reducedBlur,
-              child: Text(
-                'Unable to load surah list offline. Connect once to cache chapters from Quran.com API v4.',
-                style: NoorTheme.outfit(color: NoorColors.creamMuted),
               ),
             )
           else
@@ -208,7 +207,7 @@ class _QuranScreenState extends State<QuranScreen> {
                       Container(
                         width: 36,
                         height: 36,
-                        decoration: BoxDecoration(
+                        decoration: const BoxDecoration(
                           shape: BoxShape.circle,
                           color: NoorColors.glassFillStrong,
                         ),
@@ -256,6 +255,7 @@ class _QuranScreenState extends State<QuranScreen> {
                           color: bookmarked ? NoorColors.gold : Colors.white70,
                         ),
                         onPressed: () async {
+                          HapticFeedback.lightImpact();
                           await _service.toggleBookmark(surah.id);
                           final updated = await _service.loadBookmarks();
                           if (mounted) setState(() => _bookmarks = updated);
@@ -272,23 +272,50 @@ class _QuranScreenState extends State<QuranScreen> {
   }
 }
 
-class _SurahReaderSheet extends StatelessWidget {
+class _SurahReaderSheet extends StatefulWidget {
   const _SurahReaderSheet({
     required this.surah,
-    required this.language,
+    required this.initialLanguage,
     required this.service,
+    required this.onLanguageChanged,
   });
 
   final SurahInfo surah;
-  final QuranLanguage language;
+  final QuranLanguage initialLanguage;
   final QuranService service;
+  final ValueChanged<QuranLanguage> onLanguageChanged;
+
+  @override
+  State<_SurahReaderSheet> createState() => _SurahReaderSheetState();
+}
+
+class _SurahReaderSheetState extends State<_SurahReaderSheet> {
+  late QuranLanguage _lang = widget.initialLanguage;
+  double _arabicSize = 24;
+  Future<List<QuranVerse>>? _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = widget.service.fetchVerses(widget.surah.id, _lang);
+  }
+
+  void _switchLang(QuranLanguage lang) {
+    if (_lang == lang) return;
+    HapticFeedback.selectionClick();
+    setState(() {
+      _lang = lang;
+      _future = widget.service.fetchVerses(widget.surah.id, lang);
+    });
+    widget.onLanguageChanged(lang);
+  }
 
   @override
   Widget build(BuildContext context) {
     return DraggableScrollableSheet(
-      initialChildSize: 0.85,
+      initialChildSize: 0.88,
       minChildSize: 0.5,
-      maxChildSize: 0.95,
+      maxChildSize: 0.96,
       expand: false,
       builder: (_, scrollController) => Column(
         children: [
@@ -302,30 +329,87 @@ class _SurahReaderSheet extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  surah.nameSimple,
-                  style: NoorTheme.outfit(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w500,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.surah.nameSimple,
+                        style: NoorTheme.outfit(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      Text(
+                        '${widget.surah.versesCount} Ayahs • Offline',
+                        style: NoorTheme.outfit(
+                          fontSize: 12,
+                          color: NoorColors.creamMuted,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 Text(
-                  language.label,
-                  style: NoorTheme.outfit(
-                    fontSize: 13,
-                    color: NoorColors.mint,
+                  widget.surah.nameArabic,
+                  style: NoorTheme.arabic(
+                    fontSize: 22,
+                    color: NoorColors.gold,
+                    height: 1.2,
                   ),
                 ),
               ],
             ),
           ),
+          // Instant in-reader language switcher + font size slider
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Row(
+              children: [
+                ...QuranLanguage.values.map((lang) {
+                  final selected = lang == _lang;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(
+                      label: Text(
+                        lang.label,
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      visualDensity: VisualDensity.compact,
+                      selected: selected,
+                      selectedColor: NoorColors.mint,
+                      labelStyle: TextStyle(
+                        color: selected ? NoorColors.mintDarkText : Colors.white,
+                        fontWeight: FontWeight.w500,
+                      ),
+                      backgroundColor: NoorColors.glassFill,
+                      onSelected: (_) => _switchLang(lang),
+                    ),
+                  );
+                }),
+                const Spacer(),
+                const Icon(Icons.text_fields_rounded, size: 16, color: Colors.white70),
+                SizedBox(
+                  width: 84,
+                  child: Slider(
+                    value: _arabicSize,
+                    min: 18,
+                    max: 36,
+                    activeColor: NoorColors.gold,
+                    inactiveColor: const Color(0x33FFFFFF),
+                    onChanged: (v) => setState(() => _arabicSize = v),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Divider(color: Color(0x22FFFFFF), height: 12),
           Expanded(
             child: FutureBuilder<List<QuranVerse>>(
-              future: service.fetchVerses(surah.id, language),
+              future: _future,
               builder: (context, snap) {
                 if (snap.connectionState == ConnectionState.waiting) {
                   return const Center(
@@ -333,21 +417,9 @@ class _SurahReaderSheet extends StatelessWidget {
                   );
                 }
                 final verses = snap.data ?? const [];
-                if (verses.isEmpty) {
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(
-                        'Could not fetch verses. Please check your internet connection.',
-                        textAlign: TextAlign.center,
-                        style: NoorTheme.outfit(color: NoorColors.creamMuted),
-                      ),
-                    ),
-                  );
-                }
                 return ListView.separated(
                   controller: scrollController,
-                  padding: const EdgeInsets.all(20),
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
                   itemCount: verses.length,
                   separatorBuilder: (_, __) =>
                       const Divider(color: Color(0x22FFFFFF), height: 28),
@@ -356,12 +428,43 @@ class _SurahReaderSheet extends StatelessWidget {
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(
-                          v.verseKey,
-                          style: NoorTheme.outfit(
-                            fontSize: 12,
-                            color: NoorColors.gold,
-                          ),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              v.verseKey,
+                              style: NoorTheme.outfit(
+                                fontSize: 12,
+                                color: NoorColors.gold,
+                              ),
+                            ),
+                            IconButton(
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(
+                                minWidth: 28,
+                                minHeight: 28,
+                              ),
+                              icon: const Icon(
+                                Icons.copy_rounded,
+                                size: 16,
+                                color: Colors.white54,
+                              ),
+                              onPressed: () {
+                                Clipboard.setData(
+                                  ClipboardData(
+                                    text:
+                                        '${v.textUthmani}\n\n${v.translation}\n— Quran ${v.verseKey}',
+                                  ),
+                                );
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text('Copied ${v.verseKey}'),
+                                    duration: const Duration(seconds: 1),
+                                  ),
+                                );
+                              },
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 6),
                         Text(
@@ -369,20 +472,20 @@ class _SurahReaderSheet extends StatelessWidget {
                           textAlign: TextAlign.right,
                           textDirection: TextDirection.rtl,
                           style: NoorTheme.arabic(
-                            fontSize: 24,
+                            fontSize: _arabicSize,
                             color: NoorColors.cream,
                           ),
                         ),
                         const SizedBox(height: 8),
                         Text(
                           v.translation,
-                          textDirection: language == QuranLanguage.urdu
+                          textDirection: _lang == QuranLanguage.urdu
                               ? TextDirection.rtl
                               : TextDirection.ltr,
                           style: NoorTheme.outfit(
                             fontSize: 15,
                             color: Colors.white,
-                            height: 1.5,
+                            height: 1.55,
                           ),
                         ),
                       ],

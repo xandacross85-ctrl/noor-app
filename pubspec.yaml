@@ -70,6 +70,10 @@ flutter:
   assets:
     - assets/images/mihrab_logo.png
     - assets/quran_chapters.json
+    - assets/quran/ar.json
+    - assets/quran/en.json
+    - assets/quran/ur.json
+    - assets/quran/hi.json
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
