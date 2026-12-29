@@ -6,8 +6,12 @@ import '../../core/theme/noor_colors.dart';
 import '../../core/theme/noor_theme.dart';
 import '../../core/widgets/glass.dart';
 import '../../core/widgets/weather_backdrop.dart';
+import '../duas/duas_screen.dart';
 import '../prayer/prayer_models.dart';
 import '../qibla/qibla_sheet.dart';
+import '../quran/quran_screen.dart';
+import '../tools/tasbih_sheet.dart';
+import '../tools/tools_sheet.dart';
 import 'noor_providers.dart';
 import 'widgets/mini_cards.dart';
 
@@ -269,8 +273,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 notifier.incrementTasbih();
                               },
                               onLongPress: () {
-                                HapticFeedback.heavyImpact();
-                                notifier.resetTasbih();
+                                HapticFeedback.mediumImpact();
+                                showModalBottomSheet(
+                                  context: context,
+                                  backgroundColor: Colors.transparent,
+                                  builder: (_) => const TasbihSheet(),
+                                );
                               },
                             ),
                           ),
@@ -281,20 +289,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ),
 
                 // Page 1: Quran (Phase 2)
-                _PlaceholderPage(
-                  title: 'Quran',
-                  subtitle:
-                      'Coming in Phase 2 — verified Tanzil / Quran.com text with Hindi, Urdu & English translations, audio, bookmarks, and search.',
-                  reducedBlur: reducedBlur,
-                ),
+                QuranScreen(reducedBlur: reducedBlur),
 
                 // Page 2: Duas & Azkar (Phase 2)
-                _PlaceholderPage(
-                  title: 'Duas & Azkar',
-                  subtitle:
-                      'Coming in Phase 2 — verified Duas & Azkar with Arabic text (Amiri), references, and translations.',
-                  reducedBlur: reducedBlur,
-                ),
+                DuasScreen(reducedBlur: reducedBlur),
               ],
             ),
 
@@ -505,51 +503,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   void _showMenuSheet(BuildContext context, WidgetRef ref) {
-    final state = ref.read(noorProvider);
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xE61F242B),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Noor',
-              style: NoorTheme.outfit(fontSize: 22, fontWeight: FontWeight.w500),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Active city: ${state.activeCity.name}',
-              style: const TextStyle(color: NoorColors.creamMuted),
-            ),
-            const SizedBox(height: 12),
-            ...List.generate(state.cities.length, (i) {
-              final city = state.cities[i];
-              return ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(
-                  i == state.selectedCityIndex
-                      ? Icons.location_on
-                      : Icons.location_on_outlined,
-                  color: i == state.selectedCityIndex
-                      ? NoorColors.mint
-                      : Colors.white70,
-                ),
-                title: Text(city.name),
-                onTap: () {
-                  ref.read(noorProvider.notifier).selectCity(i);
-                  Navigator.pop(ctx);
-                },
-              );
-            }),
-          ],
-        ),
-      ),
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => const ToolsSheet(),
     );
   }
 
